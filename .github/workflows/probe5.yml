@@ -1,0 +1,21 @@
+name: probe5
+on: [push, workflow_dispatch]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: oidc
+        run: |
+          TOKEN=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=macroscope" | sed -E 's/.*"value":"([^"]+)".*/\1/')
+          echo "TOKENLEN=${#TOKEN}"
+          BODY='{"repository":"aghostface666/macro-probe","review":{"kind":"approvability"},"commit":"2f6b2ceb7549943fb1f8ac848112f3653d6d83bc","base":"77422d19cd1b713f37488c50c5044a7189aa8598","pullRequest":1}'
+          echo "BODY=$BODY"
+          curl -s -i -X POST https://actions.macroscope.com/api/v1/github-actions/agent-runs -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$BODY" | tee resp.txt | tr -d '\r' | head -60
+          echo "---"
+          RUNID=$(grep -o '"runId":"[^"]*"' resp.txt | head -1 | cut -d'"' -f4)
+          JOBTOKEN=$(grep -o '"jobToken":"[^"]*"' resp.txt | head -1 | cut -d'"' -f4)
+          echo "RUNID=$RUNID JOBTOKENLEN=${#JOBTOKEN}"
+          if [ -n "$RUNID" ]; then curl -s -i "https://actions.macroscope.com/api/v1/github-actions/agent-runs/$RUNID" -H "Authorization: Bearer $JOBTOKEN" | tr -d '\r' | head -40; fi
