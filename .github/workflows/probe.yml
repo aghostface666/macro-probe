@@ -1,0 +1,18 @@
+name: probe
+on: [push, workflow_dispatch]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: oidc
+        run: |
+          echo "URL=$ACTIONS_ID_TOKEN_REQUEST_URL"
+          TOKEN=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=macroscope" | sed -E 's/.*"value":"([^"]+)".*/\1/')
+          echo "TOKENLEN=${#TOKEN}"
+          echo "$TOKEN" | head -c 80; echo
+          curl -s -i -X POST https://actions.macroscope.com/api/v1/github-actions/agent-runs -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "{\"repository\":\"aghostface666/macro-probe\",\"commit\":\"$GITHUB_SHA\",\"review\":false}" | head -40
+          echo "---"
+          curl -s -i "https://actions.macroscope.com/api/v1/github-actions/agent-runs/health" -H "Authorization: Bearer $TOKEN" | head -20
